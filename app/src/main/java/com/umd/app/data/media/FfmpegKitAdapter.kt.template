@@ -1,0 +1,32 @@
+/*
+ * OPTIONAL TEMPLATE — Rename to FfmpegKitAdapter.kt after adding a maintained
+ * FFmpeg Android AAR / fork to app/libs/ or Maven repository.
+ *
+ * Example implementation:
+ *
+ * package com.umd.app.data.media
+ *
+ * import com.arthenica.ffmpegkit.FFmpegKit
+ * import com.arthenica.ffmpegkit.ReturnCode
+ * import kotlinx.coroutines.Dispatchers
+ * import kotlinx.coroutines.withContext
+ * import java.io.File
+ *
+ * class FfmpegKitAdapter : FfmpegEngine {
+ *     override val isAvailable: Boolean = true
+ *     override val description: String = "FFmpeg Android Native Engine Aktif"
+ *
+ *     override suspend fun execute(arguments: List<String>, outputFile: File): Result<File> =
+ *         withContext(Dispatchers.IO) {
+ *             val cmd = arguments.joinToString(" ") { arg ->
+ *                 if (arg.contains(" ")) "\"$arg\"" else arg
+ *             }
+ *             val session = FFmpegKit.execute(cmd)
+ *             if (ReturnCode.isSuccess(session.returnCode) && outputFile.exists()) {
+ *                 Result.success(outputFile)
+ *             } else {
+ *                 Result.failure(RuntimeException("FFmpeg failed: ${session.failStackTrace ?: session.output}"))
+ *             }
+ *         }
+ * }
+ */

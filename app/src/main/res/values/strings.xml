@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Universal Media Downloader</string>
+    <string name="notif_channel_downloads">Unduhan Media</string>
+    <string name="notif_channel_downloads_desc">Progres unduhan dan status selesai untuk file audio/video</string>
+</resources>
