@@ -1,108 +1,36 @@
-name: Social Media Downloader
+name: Build Android APK
 
 on:
   workflow_dispatch:
-    inputs:
-      url:
-        description: "Link postingan sosmed (video, foto, galeri, audio)"
-        required: true
-        type: string
-      mode:
-        description: "Jenis unduhan"
-        required: true
-        type: choice
-        default: auto
-        options:
-          - auto
-          - video
-          - mp3
-          - foto
+  push:
+    branches: [ main, master ]
 
 jobs:
-  download:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          python-version: "3.11"
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Pastikan ffmpeg tersedia
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
+      - name: Setup Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
 
-      - name: Auto-update engine (yt-dlp & gallery-dl)
-        run: |
-          python -m pip install --upgrade pip yt-dlp gallery-dl
-          echo "yt-dlp: $(yt-dlp --version)"
-          echo "gallery-dl: $(gallery-dl --version)"
+      - name: Run Unit Tests
+        run: gradle testDebugUnitTest --stacktrace
 
-      - name: Download media
-        env:
-          MEDIA_URL: ${{ inputs.url }}
-          MODE: ${{ inputs.mode }}
-          COOKIES_TXT: ${{ secrets.COOKIES_TXT }}
-        run: |
-          set -euo pipefail
-          OUT="downloads"
-          rm -rf "$OUT"
-          mkdir -p "$OUT"
+      - name: Assemble Debug APK
+        run: gradle assembleDebug --stacktrace
 
-          YT_ARGS=()
-          GD_ARGS=()
-          if [ -n "${COOKIES_TXT:-}" ]; then
-            printf '%s\n' "$COOKIES_TXT" > /tmp/cookies.txt
-            YT_ARGS+=(--cookies /tmp/cookies.txt)
-            GD_ARGS+=(--cookies /tmp/cookies.txt)
-          fi
-
-          run_video() {
-            yt-dlp "${YT_ARGS[@]}" -f "bv*+ba/b" --merge-output-format mp4 \
-              --windows-filenames -o "$OUT/%(title).80s [%(id)s].%(ext)s" "$MEDIA_URL"
-          }
-
-          run_mp3() {
-            yt-dlp "${YT_ARGS[@]}" -x --audio-format mp3 --audio-quality 0 \
-              --windows-filenames -o "$OUT/%(title).80s [%(id)s].%(ext)s" "$MEDIA_URL"
-          }
-
-          run_foto() {
-            gallery-dl "${GD_ARGS[@]}" -d "$OUT" "$MEDIA_URL"
-          }
-
-          case "$MODE" in
-            video) run_video ;;
-            mp3)   run_mp3 ;;
-            foto)  run_foto ;;
-            auto)
-              if ! run_video; then
-                echo "yt-dlp gagal (mungkin postingan foto/galeri). Mencoba gallery-dl..."
-                rm -rf "$OUT"/*
-                run_foto
-              fi
-              ;;
-          esac
-
-          find "$OUT" -type f -name '*.part' -delete
-          FILE_COUNT=$(find "$OUT" -type f | wc -l)
-          if [ "$FILE_COUNT" -eq 0 ]; then
-            echo "Gagal: tidak ada file media yang terunduh."
-            exit 1
-          fi
-          echo "Berhasil mengunduh $FILE_COUNT file."
-
-      - name: Hapus cookies sementara
-        if: always()
-        run: rm -f /tmp/cookies.txt
-
-      - name: Simpan hasil sebagai Artifact
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: media-download-${{ github.run_id }}
-          path: downloads/
-          retention-days: 7
-          if-no-files-found: error
+          name: UniversalMediaDownloader-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
